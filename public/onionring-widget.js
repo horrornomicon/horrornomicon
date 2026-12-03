@@ -9,7 +9,7 @@ var sites = [
     'https://receptions.neocities.org',
     'https://koiledwire.neocities.org/',
     'https://lunarcorvus.com',
-    'https://killdozer.online/',
+    'https://killdozer.neocities.org/',
     'https://karchah.nekoweb.org/',
     'https://mxtps.monster/',
     'https://solemnity.nekoweb.org/',
