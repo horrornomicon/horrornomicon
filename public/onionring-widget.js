@@ -18,7 +18,8 @@ var sites = [
     'https://anrkey.net',
     'https://pomesa.neocities.org/',
     'https://thatoddhaystack.neocities.org/horror/horrorhub',
-    'https://concealederrors.com'
+    'https://concealederrors.com',
+    'https://showmeyourteeth.neocities.org/'
 ];
 
 // name of the ring
