@@ -821,6 +821,10 @@ details p {
   color: var(--white);
   background: var(--red-crimson);
 }
+.member-table .member-button:not(:has(img)) {
+  font-size: 9px;
+  line-height: 1.1;
+}
 
 .rating-18 {
   color: #0a16fc;
