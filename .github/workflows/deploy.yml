@@ -3,24 +3,90 @@ name: Deploy to Nekoweb + Neocities
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Commit SHA that Nekoweb currently matches"
+        required: false
 
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  SITE_DIR: horrornomicon.nekoweb.org
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Deploy to Nekoweb
-        uses: deploy2nekoweb/deploy2nekoweb@main
         with:
-          nekoweb-api-key: ${{ secrets.NEKOWEB_API_KEY }}
-          nekoweb-domain: 'horrornomicon.nekoweb.org'
-          nekoweb-username: 'horrornomicon'
-          directory: 'public'
+          fetch-depth: 0
+
+      - name: Collect changed files
+        id: diff
+        env:
+          BASE_INPUT: ${{ github.event.inputs.base }}
+          BASE_PUSH: ${{ github.event.before }}
+        run: |
+          BASE="${BASE_INPUT:-$BASE_PUSH}"
+          if [ -z "$BASE" ] || [[ "$BASE" =~ ^0+$ ]]; then
+            echo "No base commit. Run manually and supply a base SHA."; exit 1
+          fi
+          echo "Comparing against $BASE"
+          git worktree add /tmp/base_src "$BASE"
+          mkdir -p "/tmp/stage/$SITE_DIR"
+          rsync -rcm --compare-dest=/tmp/base_src/public/ public/ "/tmp/stage/$SITE_DIR/"
+          COUNT=$(find /tmp/stage -type f | wc -l)
+          echo "Changed files: $COUNT"
+          find /tmp/stage -type f | head -100
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload changes to Nekoweb
+        if: steps.diff.outputs.count != '0'
+        env:
+          API_KEY: ${{ secrets.NEKOWEB_API_KEY }}
+          API: https://nekoweb.org/api/2
+        run: |
+          set -euo pipefail
+          cd /tmp/stage
+          zip -qr /tmp/upload.zip .
+          split -b 90m /tmp/upload.zip /tmp/chunk_
+          LOCAL=$(stat -c %s /tmp/upload.zip)
+
+          api() {
+            local res
+            res=$(curl -sS --fail-with-body -H "Authorization: Bearer $API_KEY" "$@") || { echo "$res" >&2; return 1; }
+            echo "$res" | jq -e '.success == true' >/dev/null || { echo "$res" >&2; return 1; }
+            echo "$res"
+          }
+
+          send() {
+            local res="" chunk
+            ID=$(api -X POST "$API/uploads" | jq -er '.data.id') || return 1
+            for chunk in /tmp/chunk_*; do
+              if [ "$1" = form ]; then
+                res=$(api -X PUT "$API/uploads/$ID" -F "file=@$chunk") || break
+              else
+                res=$(api -X PUT "$API/uploads/$ID" -H "Content-Type: application/octet-stream" --data-binary "@$chunk") || break
+              fi
+            done
+            if [ "$(echo "$res" | jq -r '.data.size')" = "$LOCAL" ]; then
+              echo "Uploaded $LOCAL bytes ($1)"
+              return 0
+            fi
+            echo "The $1 upload didn't work"
+            api -X DELETE "$API/uploads/$ID" >/dev/null || true
+            return 1
+          }
+
+          send form || send raw
+
+          api -X POST "$API/uploads/$ID/extract" \
+            -H "Content-Type: application/json" \
+            -d '{"path":"/"}'
+          echo "Import done"
 
       - name: Deploy to Neocities
         if: ${{ !cancelled() }}

@@ -19,7 +19,8 @@ var sites = [
     'https://pomesa.neocities.org/',
     'https://thatoddhaystack.neocities.org/horror/horrorhub',
     'https://concealederrors.com',
-    'https://showmeyourteeth.neocities.org/'
+    'https://showmeyourteeth.neocities.org/',
+    'https://jeffmachwrites.com/'
 ];
 
 // name of the ring
